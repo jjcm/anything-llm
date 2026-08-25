@@ -142,8 +142,8 @@ if (process.env.NODE_ENV !== "development") {
     return;
   });
 
-  app.use("/", function (_, response) {
-    IndexPage.generate(response);
+  app.use("/", function (request, response) {
+    IndexPage.generate(response, 200, request);
     return;
   });
 } else {
