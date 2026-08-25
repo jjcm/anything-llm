@@ -1,5 +1,6 @@
 /* global process */
-import { resources } from "./resources.js";
+import { loadAllResources } from "./resources.js";
+const resources = await loadAllResources();
 const languageNames = new Intl.DisplayNames(Object.keys(resources), {
   type: "language",
 });
