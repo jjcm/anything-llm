@@ -113,8 +113,10 @@ browserExtensionEndpoints(apiRouter);
 
 if (process.env.NODE_ENV !== "development") {
   const { MetaGenerator } = require("./utils/boot/MetaGenerator");
+  const { servePrecompressed } = require("./utils/middleware/precompressed");
   const IndexPage = new MetaGenerator();
 
+  app.use(servePrecompressed(path.resolve(__dirname, "public")));
   app.use(
     express.static(path.resolve(__dirname, "public"), {
       extensions: ["js"],
