@@ -26,6 +26,9 @@ class MetaGenerator {
   /** @type {MetaTagDefinition[]|null} */
   #customConfig = null;
 
+  /** @type {{js: string, css: string}|null} */
+  #entryAssets = null;
+
   #defaultManifest = {
     name: "AnythingLLM",
     short_name: "AnythingLLM",
@@ -47,6 +50,30 @@ class MetaGenerator {
 
   #log(text, ...args) {
     console.log(`\x1b[36m[${this.name}]\x1b[0m ${text}`, ...args);
+  }
+
+  /**
+   * The frontend build emits content-hashed entry filenames so they can be
+   * cached immutably. Discover the built names from the public assets dir once
+   * and reuse them for every render of the index page.
+   * @returns {{js: string, css: string}}
+   */
+  #resolveEntryAssets() {
+    if (this.#entryAssets) return this.#entryAssets;
+    const fallback = { js: "/index.js", css: "/index.css" };
+    try {
+      const fs = require("fs");
+      const path = require("path");
+      const assetsDir = path.resolve(__dirname, "../../public/assets");
+      const files = fs.readdirSync(assetsDir);
+      const js = files.find((f) => /^index-[\w-]+\.js$/.test(f));
+      const css = files.find((f) => /^index-[\w-]+\.css$/.test(f));
+      if (!js || !css) return fallback;
+      this.#entryAssets = { js: `/assets/${js}`, css: `/assets/${css}` };
+      return this.#entryAssets;
+    } catch {
+      return fallback;
+    }
   }
 
   #defaultMeta() {
@@ -304,6 +331,7 @@ class MetaGenerator {
    */
   async generate(response, code = 200) {
     if (this.#customConfig === null) await this.#fetchConfg();
+    const entry = this.#resolveEntryAssets();
     response.status(code).send(`
        <!DOCTYPE html>
         <html lang="en">
@@ -311,8 +339,8 @@ class MetaGenerator {
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             ${this.#assembleMeta()}
-            <script type="module" crossorigin src="/index.js"></script>
-            <link rel="stylesheet" href="/index.css">
+            <script type="module" crossorigin src="${entry.js}"></script>
+            <link rel="stylesheet" href="${entry.css}">
           </head>
           <body>
             <div id="root" class="h-screen"></div>

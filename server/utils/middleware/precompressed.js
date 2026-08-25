@@ -51,6 +51,10 @@ function servePrecompressed(publicDir) {
       res.setHeader("Vary", "Accept-Encoding");
       res.removeHeader("X-Powered-By");
       res.setHeader("X-Frame-Options", "DENY");
+      // Built assets are content-hashed, so repeat visits can reuse them
+      // without a revalidation round trip.
+      if (pathname.startsWith("/assets/"))
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       return res.sendFile(compressedPath);
     }
     return next();

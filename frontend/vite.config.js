@@ -58,13 +58,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // These settings ensure the primary JS and CSS file references are always index.{js,css}
-        // so we can SSR the index.html as text response from server/index.js without breaking references each build.
-        entryFileNames: 'index.js',
-        assetFileNames: (assetInfo) => {
-          if (assetInfo.name === 'index.css') return `index.css`;
-          return assetInfo.name;
-        },
+        // Content-hashed entry filenames so they can be cached immutably.
+        // server/utils/boot/MetaGenerator discovers the built names from the
+        // public dir at boot when SSR-ing the index page.
+        entryFileNames: 'assets/index-[hash].js',
+        assetFileNames: 'assets/[name]-[hash][extname]',
       },
       external: [
         // Reduces transformation time by 50% and we don't even use this variant, so we can ignore.
