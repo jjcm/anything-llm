@@ -282,7 +282,7 @@ a {
 
 @font-face {
   font-family: "plus-jakarta-sans";
-  src: url("../public/fonts/PlusJakartaSans.ttf");
+  src: url("../public/fonts/PlusJakartaSans.woff2") format("woff2");
   font-display: swap;
 }
 
