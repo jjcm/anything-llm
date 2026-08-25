@@ -377,6 +377,10 @@ class MetaGenerator {
     if (this.#customConfig === null) await this.#fetchConfg();
     const entry = this.#resolveEntryAssets();
     const bootShell = await this.#bootShell(request);
+    // A short freshness window lets repeat visits reuse the document without
+    // a revalidation round trip while still picking up meta/branding changes
+    // within a minute.
+    response.setHeader("Cache-Control", "private, max-age=60");
     response.status(code).send(`
        <!DOCTYPE html>
         <html lang="en">
