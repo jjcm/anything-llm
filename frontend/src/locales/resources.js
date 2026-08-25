@@ -14,119 +14,62 @@
 // please do not submit PR's without first verifying this test passes as it will tell you about missing keys or values
 // from the primary dictionary.
 
+// Only the English dictionary ships in the entry bundle (it is the fallback
+// every other language resolves missing keys against). Every other language is
+// fetched on demand via these dynamic imports the first time it is activated,
+// which keeps the boot-critical bundle small.
 import English from "./en/common.js";
-import Korean from "./ko/common.js";
-import Spanish from "./es/common.js";
-import French from "./fr/common.js";
-import Mandarin from "./zh/common.js";
-import German from "./de/common.js";
-import Estonian from "./et/common.js";
-import Russian from "./ru/common.js";
-import Italian from "./it/common.js";
-import Portuguese from "./pt_BR/common.js";
-import Hebrew from "./he/common.js";
-import Dutch from "./nl/common.js";
-import Vietnamese from "./vn/common.js";
-import TraditionalChinese from "./zh_TW/common.js";
-import Farsi from "./fa/common.js";
-import Turkish from "./tr/common.js";
-import Arabic from "./ar/common.js";
-import Danish from "./da/common.js";
-import Japanese from "./ja/common.js";
-import Lativian from "./lv/common.js";
-import Polish from "./pl/common.js";
-import Romanian from "./ro/common.js";
-import Czech from "./cs/common.js";
-import Lithuanian from "./lt/common.js";
-import Catalan from "./ca/common.js";
-import Indonesian from "./id/common.js";
-import Lao from "./lo/common.js";
-import Croatian from "./hr/common.js";
 
 export const defaultNS = "common";
+
+export const localeLoaders = {
+  en: () => Promise.resolve({ default: English }),
+  zh: () => import("./zh/common.js"),
+  "zh-tw": () => import("./zh_TW/common.js"),
+  es: () => import("./es/common.js"),
+  de: () => import("./de/common.js"),
+  fr: () => import("./fr/common.js"),
+  ko: () => import("./ko/common.js"),
+  lo: () => import("./lo/common.js"),
+  et: () => import("./et/common.js"),
+  ru: () => import("./ru/common.js"),
+  it: () => import("./it/common.js"),
+  pt: () => import("./pt_BR/common.js"),
+  he: () => import("./he/common.js"),
+  nl: () => import("./nl/common.js"),
+  vi: () => import("./vn/common.js"),
+  fa: () => import("./fa/common.js"),
+  tr: () => import("./tr/common.js"),
+  ar: () => import("./ar/common.js"),
+  da: () => import("./da/common.js"),
+  ja: () => import("./ja/common.js"),
+  lv: () => import("./lv/common.js"),
+  pl: () => import("./pl/common.js"),
+  ro: () => import("./ro/common.js"),
+  cs: () => import("./cs/common.js"),
+  lt: () => import("./lt/common.js"),
+  ca: () => import("./ca/common.js"),
+  id: () => import("./id/common.js"),
+  hr: () => import("./hr/common.js"),
+};
+
+export const supportedLanguages = Object.keys(localeLoaders);
+
+// Bundled resources: English only. i18next fetches the rest through the lazy
+// backend in `src/i18n.js` using the loaders above.
 export const resources = {
   en: {
     common: English,
   },
-  zh: {
-    common: Mandarin,
-  },
-  "zh-tw": {
-    common: TraditionalChinese,
-  },
-  es: {
-    common: Spanish,
-  },
-  de: {
-    common: German,
-  },
-  fr: {
-    common: French,
-  },
-  ko: {
-    common: Korean,
-  },
-  lo: {
-    common: Lao,
-  },
-  et: {
-    common: Estonian,
-  },
-  ru: {
-    common: Russian,
-  },
-  it: {
-    common: Italian,
-  },
-  pt: {
-    common: Portuguese,
-  },
-  he: {
-    common: Hebrew,
-  },
-  nl: {
-    common: Dutch,
-  },
-  vi: {
-    common: Vietnamese,
-  },
-  fa: {
-    common: Farsi,
-  },
-  tr: {
-    common: Turkish,
-  },
-  ar: {
-    common: Arabic,
-  },
-  da: {
-    common: Danish,
-  },
-  ja: {
-    common: Japanese,
-  },
-  lv: {
-    common: Lativian,
-  },
-  pl: {
-    common: Polish,
-  },
-  ro: {
-    common: Romanian,
-  },
-  cs: {
-    common: Czech,
-  },
-  lt: {
-    common: Lithuanian,
-  },
-  ca: {
-    common: Catalan,
-  },
-  id: {
-    common: Indonesian,
-  },
-  hr: {
-    common: Croatian,
-  },
 };
+
+// Loads every language dictionary at once. Never call this from app code — it
+// exists for the node-run translation maintenance scripts that need the full
+// set (verifyTranslations, normalizeEn).
+export async function loadAllResources() {
+  const all = {};
+  for (const [lang, loader] of Object.entries(localeLoaders)) {
+    all[lang] = { common: (await loader()).default };
+  }
+  return all;
+}

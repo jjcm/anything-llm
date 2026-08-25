@@ -113,15 +113,21 @@ browserExtensionEndpoints(apiRouter);
 
 if (process.env.NODE_ENV !== "development") {
   const { MetaGenerator } = require("./utils/boot/MetaGenerator");
+  const { servePrecompressed } = require("./utils/middleware/precompressed");
   const IndexPage = new MetaGenerator();
 
+  app.use(servePrecompressed(path.resolve(__dirname, "public")));
   app.use(
     express.static(path.resolve(__dirname, "public"), {
       extensions: ["js"],
-      setHeaders: (res) => {
+      setHeaders: (res, filePath) => {
         // Disable I-framing of entire site UI
         res.removeHeader("X-Powered-By");
         res.setHeader("X-Frame-Options", "DENY");
+        // Built assets are content-hashed, so repeat visits can reuse them
+        // without a revalidation round trip.
+        if (filePath.includes(`${path.sep}assets${path.sep}`))
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       },
     })
   );
@@ -136,8 +142,8 @@ if (process.env.NODE_ENV !== "development") {
     return;
   });
 
-  app.use("/", function (_, response) {
-    IndexPage.generate(response);
+  app.use("/", function (request, response) {
+    IndexPage.generate(response, 200, request);
     return;
   });
 } else {

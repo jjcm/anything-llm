@@ -26,6 +26,9 @@ class MetaGenerator {
   /** @type {MetaTagDefinition[]|null} */
   #customConfig = null;
 
+  /** @type {{js: string, css: string}|null} */
+  #entryAssets = null;
+
   #defaultManifest = {
     name: "AnythingLLM",
     short_name: "AnythingLLM",
@@ -47,6 +50,35 @@ class MetaGenerator {
 
   #log(text, ...args) {
     console.log(`\x1b[36m[${this.name}]\x1b[0m ${text}`, ...args);
+  }
+
+  /**
+   * The frontend build emits content-hashed entry filenames so they can be
+   * cached immutably. Discover the built names from the public assets dir once
+   * and reuse them for every render of the index page.
+   * @returns {{js: string, css: string}}
+   */
+  #resolveEntryAssets() {
+    if (this.#entryAssets) return this.#entryAssets;
+    const fallback = { js: "/index.js", css: "/index.css", font: null };
+    try {
+      const fs = require("fs");
+      const path = require("path");
+      const assetsDir = path.resolve(__dirname, "../../public/assets");
+      const files = fs.readdirSync(assetsDir);
+      const js = files.find((f) => /^index-[\w-]+\.js$/.test(f));
+      const css = files.find((f) => /^index-[\w-]+\.css$/.test(f));
+      const font = files.find((f) => /^PlusJakartaSans-[\w-]+\.woff2$/.test(f));
+      if (!js || !css) return fallback;
+      this.#entryAssets = {
+        js: `/assets/${js}`,
+        css: `/assets/${css}`,
+        font: font ? `/assets/${font}` : null,
+      };
+      return this.#entryAssets;
+    } catch {
+      return fallback;
+    }
   }
 
   #defaultMeta() {
@@ -298,12 +330,57 @@ class MetaGenerator {
   }
 
   /**
+   * A static boot shell that paints the landing page's largest text (the main
+   * greeting) before the app bundle loads, instead of a blank screen. Only
+   * rendered when we know the index route will land on that view: onboarding
+   * finished, single-user mode, no password gate, and the client prefers
+   * English (the shell text is not translated). React replaces it on mount.
+   * @param {import('express').Request|null} request
+   * @returns {Promise<string>}
+   */
+  async #bootShell(request) {
+    try {
+      const acceptLanguage = String(
+        request?.headers?.["accept-language"] || ""
+      ).trim();
+      if (!/^en\b/i.test(acceptLanguage)) return "";
+      if (!!process.env.AUTH_TOKEN) return "";
+
+      const { SystemSettings } = require("../../models/systemSettings");
+      if (!(await SystemSettings.isOnboardingComplete())) return "";
+      if (await SystemSettings.isMultiUserMode()) return "";
+
+      // The wrapper structure and utility classes mirror the greeting markup
+      // in frontend/src/pages/Main/Home so the statically painted heading has
+      // exactly the same box as the one React renders. The app stylesheet is a
+      // render-blocking resource, so those classes are resolvable by the time
+      // this paints.
+      return `<style>#boot-shell{position:fixed;inset:0;background:#0e0f0f}</style>
+            <div id="boot-shell">
+              <div class="flex flex-col h-full w-full items-center justify-center">
+                <div class="flex flex-col items-center w-full max-w-[750px]">
+                  <h1 class="text-white text-xl md:text-2xl mb-11 text-center">How can I help you today?</h1>
+                </div>
+              </div>
+            </div>`;
+    } catch {
+      return "";
+    }
+  }
+
+  /**
    *
    * @param {import('express').Response} response
    * @param {number} code
    */
-  async generate(response, code = 200) {
+  async generate(response, code = 200, request = null) {
     if (this.#customConfig === null) await this.#fetchConfg();
+    const entry = this.#resolveEntryAssets();
+    const bootShell = await this.#bootShell(request);
+    // A short freshness window lets repeat visits reuse the document without
+    // a revalidation round trip while still picking up meta/branding changes
+    // within a minute.
+    response.setHeader("Cache-Control", "private, max-age=60");
     response.status(code).send(`
        <!DOCTYPE html>
         <html lang="en">
@@ -311,11 +388,12 @@ class MetaGenerator {
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             ${this.#assembleMeta()}
-            <script type="module" crossorigin src="/index.js"></script>
-            <link rel="stylesheet" href="/index.css">
+            ${entry.font ? `<link rel="preload" href="${entry.font}" as="font" type="font/woff2" crossorigin>` : ""}
+            <script type="module" crossorigin src="${entry.js}"></script>
+            <link rel="stylesheet" href="${entry.css}">
           </head>
           <body>
-            <div id="root" class="h-screen"></div>
+            <div id="root" class="h-screen">${bootShell}</div>
           </body>
         </html>`);
   }
